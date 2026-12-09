@@ -638,9 +638,18 @@ async function offOp(mode,fn){const db=await offDb();return new Promise((res,rej
 async function offLoadIds(){try{const keys=await offOp('readonly',st=>st.getAllKeys());OFF.ids=new Set(keys||[])}catch(e){}}
 async function offGet(id){try{return await offOp('readonly',st=>st.get(id))}catch(e){return null}}
 async function offCover(id){if(OFF.covers.has(id))return OFF.covers.get(id);const r=await offGet(id);const u=r&&r.cover?URL.createObjectURL(r.cover):'';OFF.covers.set(id,u);return u}
+/* استخراج الصوت من ملفات الفيديو MP4 إلى M4A بدون إعادة ترميز (الجودة نفسها وحجم أصغر بكثير) */
+const loadJs=u=>new Promise((res,rej)=>{if(document.querySelector('script[src="'+u+'"]'))return res();const sc=document.createElement('script');sc.src=u;sc.onload=res;sc.onerror=()=>rej(new Error('lib'));document.head.appendChild(sc)});
+async function toM4A(file,onp){try{if(!window.MP4Box)await loadJs('https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js');if(!window.Mp4Muxer)await loadJs('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js')}catch(e){return null}
+ const buf=await file.arrayBuffer();buf.fileStart=0;
+ return await new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};try{const mp=MP4Box.createFile();let tr=null,total=0;const ss=[];
+  mp.onError=()=>fin(null);
+  mp.onReady=info=>{tr=(info.audioTracks||[])[0];if(!tr||!/^mp4a/.test(tr.codec||'')||!(info.videoTracks||[]).length&&false)return fin(null);total=tr.nb_samples;mp.setExtractionOptions(tr.id,null,{nbSamples:2000});mp.start()};
+  mp.onSamples=(id,u,list)=>{for(const x of list)ss.push(x);onp&&onp(Math.min(.95,ss.length/total));if(ss.length>=total){try{const trak=mp.getTrackById(tr.id);const en=trak.mdia.minf.stbl.stsd.entries[0];const asc=en.esds.esd.descs[0].descs[0].data;const sr=tr.audio.sample_rate,ch=tr.audio.channel_count;const target=new Mp4Muxer.ArrayBufferTarget();const mux=new Mp4Muxer.Muxer({target,audio:{codec:'aac',numberOfChannels:ch,sampleRate:sr},fastStart:'in-memory'});const t0=ss[0].cts;ss.forEach((x,i)=>mux.addAudioChunkRaw(x.data,'key',Math.round((x.cts-t0)*1e6/x.timescale),Math.round(x.duration*1e6/x.timescale),i===0?{decoderConfig:{codec:tr.codec,numberOfChannels:ch,sampleRate:sr,description:new Uint8Array(asc)}}:undefined));mux.finalize();fin(new Blob([target.buffer],{type:'audio/mp4'}))}catch(e){fin(null)}}};
+  mp.appendBuffer(buf);mp.flush();setTimeout(()=>fin(null),120000)}catch(e){fin(null)}})}
 async function fetchProg(url,onp){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const tot=+r.headers.get('content-length')||0;if(!r.body||!tot){const b=await r.blob();onp&&onp(1);return b}const rd=r.body.getReader(),ch=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;onp&&onp(Math.min(1,got/tot))}return new Blob(ch)}
 async function offSave(s,onp){const parts=((s.audioParts||[]).length?s.audioParts:[s.audio]).filter(okId);if(!parts.length)throw new Error('no audio');const bufs=[];for(let i=0;i<parts.length;i++){const b=await fetchProg(blob(parts[i]),q=>onp&&onp((i+q*0.97)/parts.length));bufs.push(s.audioEnc==='b64'?b64ToBytes(await b.text()):b)}
- const audioB=new Blob(bufs,{type:s.audioType||'audio/mpeg'});let cover=null;const cv=cov(s)[0];if(okId(cv)){try{cover=await (await fetch(blob(vimg(cv,'m')))).blob()}catch(e){}}
+ let audioB=new Blob(bufs,{type:s.audioType||'audio/mpeg'});if(audioB.type==='video/mp4'){const m=await toM4A(audioB);if(m&&m.size>1000)audioB=m}let cover=null;const cv=cov(s)[0];if(okId(cv)){try{cover=await (await fetch(blob(vimg(cv,'m')))).blob()}catch(e){}}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
  await offOp('readwrite',st=>st.put({audio:audioB,cover,type:audioB.type,title:s.title,at:Date.now(),size:audioB.size},s.id));OFF.ids.add(s.id);onp&&onp(1);return audioB}
 async function offRemove(id){await offOp('readwrite',st=>st.delete(id));OFF.ids.delete(id);const u=OFF.urls.get(id);if(u&&audio.src!==u){URL.revokeObjectURL(u);OFF.urls.delete(id)}}
@@ -1065,6 +1074,7 @@ ADM.storeAudio=async(file,onp)=>{
  if(!S.assets)throw{msg:ERRS.not_granted};
  const chk=audioCheck(file);if(chk.err)throw{msg:chk.err};
  onp(0,'التحقق من الملف');
+ const origName=file.name;if(chk.type==='video/mp4'){onp(0,'استخراج الصوت من الفيديو');const m=await toM4A(file,q=>onp(0,'استخراج الصوت من الفيديو '+Math.round(q*100)+'%'));if(m&&m.size>1000){file=new File([m],origName.replace(/\.mp4$/i,'.m4a'),{type:'audio/mp4'});chk.type='audio/mp4'}}
  const pr=await probeAudio(file);if(pr.ok===false)throw{msg:'تعذّرت قراءة الملف — قد يكون تالفًا أو بترميز لا يدعمه هذا الجهاز'};
  let us=null;try{const r=await S.assets.list();us=r&&r.usage}catch(e){}
  if(us&&us.maxBytes&&us.bytes+file.size*1.4>us.maxBytes)throw{msg:'المساحة المتبقية في التخزين لا تكفي ('+fmtMB(Math.max(0,us.maxBytes-us.bytes))+' متبقية، والملف '+fmtMB(file.size)+')'};
@@ -1076,7 +1086,7 @@ ADM.storeAudio=async(file,onp)=>{
    if(!r||!r.id)throw{msg:'لم يؤكد التخزين استلام الجزء '+(i+1)};ids.push(r.id);onp((i+1)/n,n>1?'رفع الجزء '+(i+1)+' من '+n:'جارٍ الرفع')}}
  catch(e){for(const id of ids)S.assets.delete(id).catch(()=>{});throw{msg:errMsg(e)}}
  onp(1,'اكتمل الرفع');
- return {audio:ids[0],audioParts:ids,audioEnc:enc,audioType:chk.type,audioSize:file.size,audioName:file.name,duration:Math.round(pr.dur||0)};
+ return {audio:ids[0],audioParts:ids,audioEnc:enc,audioType:chk.type,audioSize:file.size,audioName:origName,duration:Math.round(pr.dur||0)};
 };
 ADM.newSongFromFile=async(file,albumId,track,onp)=>{const r=await ADM.storeAudio(file,onp);const id=nid(),now=Date.now();const doc={title:file.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim()||'أغنية',...r,albumId:albumId||'',track:track||0,status:'published',createdAt:now,updatedAt:now};await S.db.collection('songs').doc(id).set(doc);logA('رفع أغنية',doc.title);return id};
 /* رفع عدة أغاني مع شريط تقدم لكل ملف */
