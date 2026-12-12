@@ -495,6 +495,11 @@ body.hasSeason .app::after{content:"";position:fixed;inset:0 0 auto 0;height:3px
 .cmadm small{opacity:.55}.cmadm p{margin:4px 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}.cmadm .btns{display:flex;flex-wrap:wrap;gap:6px}.cmadm input[type=checkbox]{width:18px;height:18px;margin-top:4px}
 .cmbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.cmbar input,.cmbar select{flex:1;min-width:160px}
 .btn.red{color:#ff9a9a}.tagb{display:inline-block;font-size:11px;padding:1px 8px;border-radius:9px;background:rgba(255,120,120,.15);color:#ff9a9a;margin-inline-start:6px}
+.fld.autof input,.fld.autof select{border-color:rgba(226,189,115,.65)!important;box-shadow:0 0 0 3px rgba(226,189,115,.12);animation:autoGlow 1.2s ease}
+@keyframes autoGlow{0%{box-shadow:0 0 0 0 rgba(226,189,115,.55)}100%{box-shadow:0 0 0 3px rgba(226,189,115,.12)}}
+.autob{display:block;margin-top:4px;font-size:11.5px;color:var(--g)}.autob.net{color:#9fc5ff}
+.autobar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 12px;margin:0 0 12px;border-radius:14px;background:rgba(226,189,115,.08);border:1px solid rgba(226,189,115,.25);font-size:14px}
+.autobar .dim{opacity:.65}.autobar .warn{color:#ffb86b}
 .pnl{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:20px;padding:16px;margin-bottom:14px}
 .pnl>h3{margin:0 0 12px;font-weight:400;font-size:19px;display:flex;align-items:center;gap:8px}
 .pnl>h3 .sp{margin-inline-start:auto;display:flex;gap:6px}
@@ -1273,7 +1278,7 @@ ADM.setVal=(attr,k,v,structural)=>{if(attr==='cfg'){ADM.snap();setP(S.draft,k,v)
 const readV=el=>el.type==='checkbox'?el.checked:(el.type==='range'||el.type==='number')?(el.value===''?'':+el.value):el.value;
 const fgrid=(fs,obj,attr)=>`<div class="fgrid">${fs.map(f=>fld(f,getP(obj,f[0]),attr)).join('')}</div>`;
 
-ADM.onInput=e=>{
+ADM.onInput=e=>{if(ADM.edit&&ADM.edit.auto&&e.target.dataset&&e.target.dataset.f){const k=e.target.dataset.f;ADM.edit.auto.touched.add(k);if(ADM.edit.auto.f[k])ADM.edit.auto.f[k]='typed'}
  const el=e.target;
  for(const attr of ['cfg','sp','f']){const k=el.dataset[attr];if(k==null)continue;
   let v=readV(el);
@@ -1286,7 +1291,7 @@ ADM.onInput=e=>{
  if(el.id==='spQ'){ADM.spQ=el.value;ADM.renderSongPick()}
 };
 ADM.onChange=async e=>{
- const el=e.target;
+ const el=e.target;if(ADM.edit&&ADM.edit.auto&&el.dataset&&el.dataset.f){ADM.edit.auto.touched.add(el.dataset.f);if(ADM.edit.auto.f[el.dataset.f])ADM.edit.auto.f[el.dataset.f]='typed'}
  for(const attr of ['cfg','sp','f']){const k=el.dataset[attr];if(k==null)continue;if(el.type==='checkbox'||el.tagName==='SELECT'){ADM.setVal(attr,k,readV(el),attr!=='f');if(attr==='f'&&k==='albumId'&&ADM.edit){const al=byId(S.albums,el.value);ADM.edit.obj.albumTitle=al?al.title:'';ADM.renderEdit()}if(attr==='f'&&k==='useAlbumCover')ADM.renderEdit()}return}
  if(el.dataset.audio!=null){const f=el.files[0];el.value='';if(f)await ADM.uploadAudio(f)}
  if(el.id==='restoreIn'){const fs=[...el.files];el.value='';if(fs.length)ADM.runRestore(fs)}
@@ -1329,7 +1334,7 @@ ADM.storeAudio=async(file,onp)=>{
  onp(1,'اكتمل الرفع');
  return {audio:ids[0],audioParts:ids,audioEnc:enc,audioType:chk.type,audioSize:file.size,audioName:origName,duration:Math.round(pr.dur||0)};
 };
-ADM.newSongFromFile=async(file,albumId,track,onp)=>{const r=await ADM.storeAudio(file,onp);const id=nid(),now=Date.now();const doc={title:file.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim()||'أغنية',...r,albumId:albumId||'',track:track||0,status:'published',createdAt:now,updatedAt:now};await S.db.collection('songs').doc(id).set(doc);logA('رفع أغنية',doc.title);return id};
+ADM.newSongFromFile=async(file,albumId,track,onp)=>{const r=await ADM.storeAudio(file,onp);const id=nid(),now=Date.now();const doc={title:AD.fromName(file.name).title||file.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim()||'أغنية',...r,albumId:albumId||'',track:track||0,status:'published',createdAt:now,updatedAt:now};await S.db.collection('songs').doc(id).set(doc);logA('رفع أغنية',doc.title);return id};
 /* رفع عدة أغاني مع شريط تقدم لكل ملف */
 ADM.bulkUpload=async(files,albumId,box)=>{files=[...files];if(!files.length)return[];const startTrack=albumId?albumSongs({id:albumId,songIds:(byId(S.albums,albumId)||{}).songIds||[]},{songs:()=>S.songs}).length:0;
  box.innerHTML=files.map((f,i)=>`<div class="uprow" id="ur${i}"><div><b>${esc(f.name)}</b><small>${esc(fmtMB(f.size))}</small></div><div class="upbar"><i style="width:0"></i></div><small class="st">${AT('في الانتظار')}</small></div>`).join('');
@@ -1344,7 +1349,74 @@ ADM.usedImages=()=>{const st=new Set();const add=x=>{if(x)st.add(x)};S.albums.fo
 ADM.optimizeAll=async(manual)=>{if(ADM.optRunning)return;const todo=ADM.usedImages().filter(id=>!(S.media[id]&&S.media[id].v&&S.media[id].v.t));if(!todo.length){if(manual)toast('كل الصور محسّنة بالفعل');return}ADM.optRunning=true;let ok=0;for(let i=0;i<todo.length;i++){ADM.saving='تحسين الصور '+(i+1)+' من '+todo.length;ADM.renderHead();if(await ADM.makeVariants(todo[i]))ok++}ADM.optRunning=false;ADM.saving='';ADM.renderHead();toast('حُسّنت '+ok+' من '+todo.length+' صورة (نسخ مضغوطة لكل واجهة)')};
 ADM.upload=async(file)=>{if(!S.assets){toast(ERRS.not_granted);return null}const t=(file.type||'').toLowerCase();if(!IMG_OK.includes(t)){toast(/hei[cf]/.test(t)||/\.hei[cf]$/i.test(file.name)?'صيغة HEIC غير مدعومة — صدّر الصورة بصيغة JPEG أو PNG':'هذا الملف ليس صورة مدعومة (PNG أو JPEG أو WebP أو GIF أو SVG)');return null}if(file.size>(t==='image/svg+xml'?2:32)*1048576){toast('حجم الصورة أكبر من الحد المسموح ('+(t==='image/svg+xml'?'2':'32')+' MB)');return null}
  try{toast('جارٍ رفع '+file.name+'…');let r=null;for(let k=0;k<4;k++){try{r=await S.assets.upload(file,{type:t});break}catch(e){if(e&&(e.code==='rate_limited'||e.code==='store_unavailable')&&k<3){await sleep(1500*(k+1));continue}throw e}}try{await S.db.doc('media/'+safeSeg(r.id)).set({assetId:r.id,name:file.name,type:t,size:file.size,folder:ADM.folder||'',at:Date.now()})}catch(e){}logA('رفع صورة',file.name);toast('تم رفع الصورة');ADM.mediaList=null;setTimeout(()=>ADM.makeVariants(r.id),800);return r}catch(e){toast('تعذّر رفع الصورة: '+errMsg(e));return null}};
-ADM.uploadAudio=async(file)=>{const ed=ADM.edit;if(!ed)return;ADM.upForm={pct:0,txt:'التحقق من الملف',err:''};ADM.renderEdit();
+/* ===== التعرّف التلقائي الفوري على الأغنية ===== */
+const AD={};
+AD.ART=/محمد\s*عبد[هة]|mohamm?ed\s*abd[ou]+|mohamad\s*abdu|فنان\s*العرب/i;
+AD.JUNK=/\b(official|video|audio|lyrics?|hd|hq|4k|1080p|720p|\d{2,3}\s*kbps|mp3|m4a|wav|flac|remaster(ed)?|full|clip)\b|جودة\s*عالية|بجودة\s*عالية|نسخة\s*أصلية|حصري[اًة]?|كاملة|فيديو\s*كليب|كلمات|مع\s*الكلمات/gi;
+AD.fromName=name=>{const yr=(String(name||'').match(/(?:^|\D)(19[4-9]\d|20[0-3]\d)(?:\D|$)/)||[])[1];let s=String(name||'').replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[_+]+/g,' ').replace(/https?:\/\/\S+|www\.\S+|\S+\.(com|net|org|sa)\b/gi,' ');
+ s=s.replace(/[\(\[\{（【][^\)\]\}）】]*[\)\]\}）】]/g,m=>AD.ART.test(m)||AD.JUNK.test(m)||/\d{3,4}p|kbps|\d{4}/i.test(m)?' ':m);AD.JUNK.lastIndex=0;
+ s=s.replace(AD.JUNK,' ');AD.JUNK.lastIndex=0;s=s.replace(/^\s*(track|cd)?\s*\d{1,3}\s*[-–—._)\]:]+\s*/i,'').replace(/^\s*\d{1,2}\s+(?=\D)/,'');
+ let artist='';const parts=s.split(/\s+[-–—|•·]\s+|\s*[|•·]\s*|\s+-|-\s+/).map(x=>x.trim()).filter(Boolean);let title=s;
+ if(parts.length>1){const ai=parts.findIndex(p=>AD.ART.test(p));if(ai>=0){artist=parts[ai];parts.splice(ai,1)}title=parts.sort((a,b)=>b.replace(/\d/g,'').length-a.replace(/\d/g,'').length)[0]||''}
+ else if(AD.ART.test(s)){artist=(s.match(AD.ART)||[''])[0];title=s.replace(AD.ART,' ')}
+ title=title.replace(/^\s*(أغنية|اغنية|اغنيه|أغنيه|song)\s+/i,'').replace(/[-–—_.,:|]+$/,'').replace(/^[-–—_.,:|]+/,'').replace(/\s+/g,' ').trim();
+ if(/^(track|audio|untitled|new recording|تسجيل)\s*\d*$/i.test(title)||/^\d+$/.test(title))title='';
+ return {title,year:yr?+yr:null,artist:artist&&/[a-z]/i.test(artist)&&!/[؀-ۿ]/.test(artist)?'':artist}};
+AD.dec=(b,enc)=>{try{if(enc===1||enc===2){return new TextDecoder(enc===2?'utf-16be':'utf-16').decode(b)}if(enc===3)return new TextDecoder('utf-8').decode(b);let hi=false;for(const x of b)if(x>127){hi=true;break}if(!hi)return new TextDecoder('latin1').decode(b);try{const u=new TextDecoder('utf-8',{fatal:true}).decode(b);return u}catch(e){}const w=new TextDecoder('windows-1256').decode(b);return /[؀-ۿ]/.test(w)?w:new TextDecoder('latin1').decode(b)}catch(e){return ''}};
+AD.clean=s=>String(s||'').replace(/\u0000/g,' ').replace(/^﻿/,'').replace(/\s+/g,' ').trim();
+AD.yr=s=>{const m=String(s||'').match(/(1[89]\d\d|20\d\d)/);return m?+m[1]:null};
+AD.id3=async f=>{const t={};const h=new Uint8Array(await f.slice(0,10).arrayBuffer());
+ if(h[0]===0x49&&h[1]===0x44&&h[2]===0x33){const v=h[3],sz=(h[6]&127)<<21|(h[7]&127)<<14|(h[8]&127)<<7|(h[9]&127);const b=new Uint8Array(await f.slice(10,10+Math.min(sz,4e6)).arrayBuffer());let p=0;
+  if(h[5]&0x40&&v>=3){const es=v===4?((b[0]&127)<<21|(b[1]&127)<<14|(b[2]&127)<<7|(b[3]&127)):(b[0]<<24|b[1]<<16|b[2]<<8|b[3])+4;p=es}
+  const M={TIT2:'title',TT2:'title',TPE1:'artist',TP1:'artist',TALB:'album',TAL:'album',TYER:'year',TYE:'year',TDRC:'year',TDRL:'year',TOR:'year',TDOR:'year',TCOM:'composer',TCM:'composer',TEXT:'poet',TXT:'poet',TOLY:'poet',TPE4:'arranger',TP4:'arranger',TRCK:'track',TRK:'track',TPE2:'artist2'};
+  while(p<b.length-10){const idl=v===2?3:4;const id=String.fromCharCode(...b.slice(p,p+idl));if(!/^[A-Z0-9]{3,4}$/.test(id))break;let s;if(v===2){s=b[p+3]<<16|b[p+4]<<8|b[p+5];p+=6}else{s=v===4?((b[p+4]&127)<<21|(b[p+5]&127)<<14|(b[p+6]&127)<<7|(b[p+7]&127)):(b[p+4]<<24|b[p+5]<<16|b[p+6]<<8|b[p+7]);p+=10}if(s<=0||p+s>b.length)break;
+   const k=M[id];if(k&&!t[k]){const val=AD.clean(AD.dec(b.slice(p+1,p+s),b[p]));if(val)t[k]=val}
+   if(id==='TIPL'||id==='IPL'){const val=AD.dec(b.slice(p+1,p+s),b[p]).split('\u0000');for(let i=0;i<val.length-1;i+=2)if(/arrang/i.test(val[i])&&!t.arranger)t.arranger=AD.clean(val[i+1])}p+=s}}
+ if(f.size>128){const e=new Uint8Array(await f.slice(f.size-128).arrayBuffer());if(e[0]===84&&e[1]===65&&e[2]===71){const g=(a,n)=>AD.clean(AD.dec(e.slice(a,a+n),0));t.title=t.title||g(3,30);t.artist=t.artist||g(33,30);t.album=t.album||g(63,30);t.year=t.year||g(93,4)}}
+ return t};
+AD.mp4=async f=>{const t={};const rd=async(o,n)=>new DataView(await f.slice(o,o+n).arrayBuffer());let o=0,moov=null;for(let i=0;i<64&&o<f.size-8;i++){const d=await rd(o,16);let s=d.getUint32(0);const ty=String.fromCharCode(d.getUint8(4),d.getUint8(5),d.getUint8(6),d.getUint8(7));if(s===1)s=Number(d.getBigUint64(8));else if(s===0)s=f.size-o;if(s<8)break;if(ty==='moov'){moov=[o,s];break}o+=s}
+ if(!moov||moov[1]>16e6)return t;const b=new Uint8Array(await f.slice(moov[0],moov[0]+moov[1]).arrayBuffer());const dv=new DataView(b.buffer);const M={'©nam':'title','©ART':'artist','©alb':'album','©day':'year','©wrt':'composer','©lyr':'_lyr',aART:'artist2'};
+ const walk=(a,z,dep)=>{let p=a;while(p<z-8){const s=dv.getUint32(p);if(s<8||p+s>z)break;const ty=String.fromCharCode(...b.slice(p+4,p+8)).replace('©','©');
+  if(['moov','udta','ilst','trak','mdia'].includes(ty))walk(p+8,p+s,dep+1);else if(ty==='meta')walk(p+12,p+s,dep+1);else if(M[ty]){const ds=dv.getUint32(p+8);if(String.fromCharCode(...b.slice(p+12,p+16))==='data'&&ds>16){const v=AD.clean(new TextDecoder('utf-8').decode(b.slice(p+24,p+8+ds)));if(v&&!t[M[ty]])t[M[ty]]=v}}p+=s}};walk(8,b.length,0);delete t._lyr;return t};
+AD.wav=async f=>{const t={};const b=new Uint8Array(await f.slice(0,Math.min(f.size,262144)).arrayBuffer());const s=new TextDecoder('latin1').decode(b);const i=s.indexOf('INFO');if(i<0)return t;const dv=new DataView(b.buffer);let p=i+4;const M={INAM:'title',IART:'artist',IPRD:'album',ICRD:'year',IMUS:'composer',IWRI:'poet'};
+ while(p<b.length-8){const id=s.substr(p,4);const z=dv.getUint32(p+4,true);if(!/^[A-Z]{4}$/.test(id)||z>b.length)break;if(M[id])t[M[id]]=AD.clean(AD.dec(b.slice(p+8,p+8+z),0));p+=8+z+(z&1)}return t};
+AD.tags=async f=>{try{const n=f.name.toLowerCase();if(/\.(m4a|mp4|aac)$/.test(n)||/mp4/.test(f.type))return await AD.mp4(f);if(/\.wav$/.test(n)||/wav/.test(f.type))return await AD.wav(f);return await AD.id3(f)}catch(e){return {}}};
+AD.key=s=>norm(s).replace(/(^|\s)ال/g,'$1').replace(/[^\p{L}\p{N}]/gu,'');
+AD.sim=(a,b)=>{a=AD.key(a);b=AD.key(b);if(!a||!b)return 0;if(a===b)return 1;if(a.length>3&&b.length>3&&(a.includes(b)||b.includes(a)))return .9*Math.min(a.length,b.length)/Math.max(a.length,b.length)+.1;const bg=s=>{const m=new Map();for(let i=0;i<s.length-1;i++){const g=s.substr(i,2);m.set(g,(m.get(g)||0)+1)}return m};const A=bg(a),B=bg(b);let n=0;A.forEach((v,g)=>{n+=Math.min(v,B.get(g)||0)});return 2*n/((a.length-1)+(b.length-1)||1)};
+AD.best=(l,q,key)=>{let bs=null,sc=0;for(const x of l){const v=AD.sim(x[key],q);if(v>sc){sc=v;bs=x}}return sc>=.84?[bs,sc]:[null,sc]};
+AD.eraOf=y=>{if(!y)return '';const e=S.eras.find(e=>{const a=AD.yr(e.from),b=AD.yr(e.to)||(/الآن|حتى|اليوم|now/i.test(e.to||'')?3000:null);return a&&y>=a&&y<=(b||a+9)});return e?e.id:''};
+AD.isArtist=a=>!a||AD.ART.test(a);
+AD.set=(ed,k,v,src)=>{if(v==null||v==='')return;const cur=ed.obj[k];if(cur!=null&&String(cur).trim()!==''&&!(ed.auto.f[k]&&ed.auto.f[k]!=='typed'&&AD.rank(src)>AD.rank(ed.auto.f[k])))return;if(ed.auto.touched&&ed.auto.touched.has(k))return;ed.obj[k]=v;ed.auto.f[k]=src};
+AD.rank=s=>({name:1,net:2,tag:3,db:4})[s]||0;
+AD.run=async(file,ed)=>{const t0=performance.now();ed.auto={f:{},src:new Set(),touched:ed.auto&&ed.auto.touched||new Set(),net:'',dup:null};const A_=ed.auto;
+ const fn=AD.fromName(file.name);if(fn.title){AD.set(ed,'title',fn.title,'name');A_.src.add('اسم الملف')}if(fn.year)AD.set(ed,'year',fn.year,'name');AD.apply(ed);
+ const tg=await AD.tags(file);if(ADM.edit!==ed)return;let title=fn.title;
+ if(tg.title&&!/^(track|audio|untitled|\d+)\b/i.test(tg.title)){const tt=AD.fromName(tg.title).title||tg.title;if(!AD.ART.test(tt)){title=tt;AD.set(ed,'title',tt,'tag');A_.src.add('بيانات الملف')}}
+ const art=tg.artist||fn.artist;if(art&&!AD.ART.test(art)&&/[؀-ۿ]/.test(art)&&!/[,&،]|و\s/.test(art))AD.set(ed,'artist',art,'tag');
+ ['poet','composer','arranger'].forEach(k=>{if(tg[k]&&!AD.ART.test(tg[k])){AD.set(ed,k,tg[k],'tag');A_.src.add('بيانات الملف')}});
+ if(tg.track&&+String(tg.track).split('/')[0])AD.set(ed,'track',+String(tg.track).split('/')[0],'tag');
+ const ty=AD.yr(tg.year);if(ty){AD.set(ed,'year',ty,'tag');A_.src.add('بيانات الملف')}
+ const pool=S.songs.filter(s=>s.id!==ed.id);const [m]=AD.best(pool,ed.obj.title||title,'title');
+ if(m){A_.dup=m.id;A_.src.add('قاعدة البيانات');['poet','composer','arranger','year','eraId'].forEach(k=>AD.set(ed,k,m[k],'db'));if(m.artist)AD.set(ed,'artist',m.artist,'db');if(m.albumId&&byId(S.albums,m.albumId))AD.set(ed,'albumId',m.albumId,'db')}
+ if(tg.album){const [al]=AD.best(S.albums,AD.fromName(tg.album).title||tg.album,'title');if(al){AD.set(ed,'albumId',al.id,'tag');A_.src.add('بيانات الملف')}else A_.albumHint=tg.album}
+ AD.set(ed,'eraId',AD.eraOf(+ed.obj.year),'db');const al=byId(S.albums,ed.obj.albumId);if(al){ed.obj.albumTitle=al.title;if(al.year)AD.set(ed,'year',+al.year,'db');if(al.eraId)AD.set(ed,'eraId',al.eraId,'db');if(!ed.obj.track&&(al.songIds||[]).length&&!(al.songIds||[]).includes(ed.id))AD.set(ed,'track',(al.songIds||[]).length+1,'db')}
+ AD.set(ed,'eraId',AD.eraOf(+ed.obj.year),'db');A_.ms=Math.round(performance.now()-t0);AD.apply(ed);
+ const need=['poet','composer','arranger','year'].filter(k=>!ed.obj[k]);if(need.length&&(ed.obj.title||title))AD.net(ed,ed.obj.title||title)};
+AD.apply=ed=>{if(ADM.edit!==ed)return;const foc=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.f:null;ADM.renderEdit();AD.mark(ed);if(foc){const i=document.querySelector(`#adModal [data-f="${foc}"]`);if(i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}}};
+AD.LB={name:'من اسم الملف',tag:'من بيانات الملف',db:'من قاعدة البيانات',net:'من الإنترنت — تأكد منها'};
+AD.mark=ed=>{const A_=ed.auto;if(!A_)return;const box=$('#adModal .modal');if(!box)return;Object.entries(A_.f).forEach(([k,s])=>{if(s==='typed')return;const i=box.querySelector(`[data-f="${k}"]`);const l=i&&i.closest('.fld');if(!l||l.querySelector('.autob'))return;l.classList.add('autof');const b=document.createElement('small');b.className='autob'+(s==='net'?' net':'');b.textContent=K('✨ '+AD.LB[s],2);l.appendChild(b)});
+ const n=Object.values(A_.f).filter(s=>s!=='typed').length;let bar=box.querySelector('.autobar');if(!bar){bar=document.createElement('div');bar.className='autobar';const g=box.querySelector('.fgrid');if(g)g.before(bar)}
+ const dup=A_.dup&&byId(S.songs,A_.dup);bar.innerHTML=(n?`<span>${AT('✨ تعبّت '+(n===1?'حقل واحد':n===2?'حقلين':n<=10?n+' حقول':n+' حقلًا')+' تلقائيًا'+(A_.ms!=null?' خلال '+A_.ms+' ملي ثانية':''))}</span>`:'')+(A_.net==='run'?`<span class="dim">${AT('يكمّل الناقص من الإنترنت…')}</span>`:A_.net==='done'?`<span class="dim">${AT('✓ تم البحث في الإنترنت')}</span>`:'')+(dup?`<span class="warn">${AT('⚠️ فيه أغنية بنفس الاسم: «'+dup.title+'»'+((byId(S.albums,dup.albumId)||{}).title?' في '+(byId(S.albums,dup.albumId)||{}).title:''))}</span><button class="btn sm" data-a="editItem" data-k="songs" data-v="${esc(dup.id)}">${AT('فتح الموجودة')}</button>`:'')+(A_.albumHint&&!ed.obj.albumId?`<span class="dim">${AT('الألبوم في الملف: «'+A_.albumHint+'» — مو موجود عندك')}</span>`:'');bar.hidden=!bar.innerHTML};
+AD.net=async(ed,title)=>{const A_=ed.auto;const ck='ma.mb.'+AD.key(title);let r=null;try{r=JSON.parse(localStorage.getItem(ck)||'null')}catch(e){}
+ if(!r){A_.net='run';AD.mark(ed);const ac=new AbortController();const to=setTimeout(()=>ac.abort(),9000);const J=async u=>{const x=await fetch('https://musicbrainz.org/ws/2/'+u+(u.includes('?')?'&':'?')+'fmt=json',{signal:ac.signal,headers:{Accept:'application/json'}});if(!x.ok)throw new Error(x.status);return x.json()};
+  try{r={};const q=`recording:"${title.replace(/"/g,'')}" AND (artist:"محمد عبده" OR artist:"Mohammed Abdu" OR artist:"Mohammed Abdo")`;const s=await J('recording?limit=8&query='+encodeURIComponent(q));
+   const rec=(s.recordings||[]).filter(x=>x.score>=85&&AD.sim(x.title,title)>=.84&&(x['artist-credit']||[]).some(a=>AD.ART.test(a.name)||AD.ART.test((a.artist||{}).name)||/abd/i.test((a.artist||{})['sort-name']||'')))[0];
+   if(rec){const ys=(rec.releases||[]).map(x=>AD.yr(x.date)).filter(Boolean);const fy=AD.yr(rec['first-release-date']);r.year=fy||(ys.length?Math.min(...ys):null);r.album=((rec.releases||[]).find(x=>(x['release-group']||{})['primary-type']==='Album')||{}).title||'';
+    await new Promise(z=>setTimeout(z,1100));const d=await J('recording/'+rec.id+'?inc=artist-rels+work-rels+work-level-rels');const nm=a=>(a.artist&&(a.artist.name))||'';
+    (d.relations||[]).forEach(x=>{if(x.type==='arranger'||x.type==='orchestrator')r.arranger=r.arranger||nm(x);if(x.type==='work'&&x.work)(x.work.relations||[]).forEach(w=>{if(w.type==='lyricist'||w.type==='writer')r.poet=r.poet||nm(w);if(w.type==='composer')r.composer=r.composer||nm(w)})})}
+   try{localStorage.setItem(ck,JSON.stringify(r))}catch(e){}}catch(e){r=null}clearTimeout(to)}
+ if(ADM.edit!==ed)return;A_.net='done';if(r){const ar=v=>v&&/[؀-ۿ]/.test(v)?v:'';['poet','composer','arranger'].forEach(k=>AD.set(ed,k,ar(r[k]),'net'));if(r.year)AD.set(ed,'year',r.year,'net');if(r.album&&!ed.obj.albumId){const [al]=AD.best(S.albums,r.album,'title');if(al){AD.set(ed,'albumId',al.id,'net');ed.obj.albumTitle=al.title}}AD.set(ed,'eraId',AD.eraOf(+ed.obj.year),'net')}AD.apply(ed)};
+ADM.uploadAudio=async(file)=>{const ed=ADM.edit;if(!ed)return;ADM.upForm={pct:0,txt:'التحقق من الملف',err:''};ADM.renderEdit();if(ed.kind==='songs')AD.run(file,ed);
  const prog=(p,t)=>{ADM.upForm={pct:Math.round(p*100),txt:t,err:''};const b=$('#upBar'),x=$('#upTxt');if(b)b.style.width=ADM.upForm.pct+'%';if(x)x.textContent=K(t+' — '+ADM.upForm.pct+'%',2)};
  try{const r=await ADM.storeAudio(file,prog);Object.assign(ed.obj,r);if(!r.duration)delete ed.obj.duration;if(!String(ed.obj.title||'').trim())ed.obj.title=file.name.replace(/\.[^.]+$/,'');ed.newParts=(ed.newParts||[]).concat(r.audioParts);ADM.upForm=null;toast('اكتمل رفع الملف — اضغط «حفظ»')}
  catch(e){ADM.upForm={pct:0,txt:'',err:errMsg(e)}}
@@ -1533,7 +1605,7 @@ const _pc=ADM.pickChoose;ADM.pickChoose=id=>{if(pickCtx&&pickCtx.attr==='f'){if(
 
 /* ---- إدارة المحتوى ---- */
 ADM.openEdit=(kind,id)=>{const K_=KINDS[kind];const src=id?byId(S[kind],id):null;const obj=src?clone(src):{status:'published'};if(kind==='eras'&&!src)obj.order=S.eras.length+1;if(kind==='songs'){const al=byId(S.albums,obj.albumId);obj.albumTitle=al?al.title:''}delete obj.id;ADM.edit={kind,id:id||null,obj};ADM.upForm=null;ADM.renderEdit()};
-ADM.renderEdit=()=>{const ed=ADM.edit;if(!ed)return;const K_=KINDS[ed.kind];modal(`<div class="mhead"><h2>${AT((ed.id?'تعديل ':'إضافة ')+K_.n)}</h2><button class="ib" data-a="cancelEdit" aria-label="إغلاق">${ic('x')}</button></div>${fgrid(K_.f,ed.obj,'f')}${ed.kind==='albums'?`<div class="btns" style="margin-top:12px"><button class="btn" data-a="bulkAlbum">${ic('upload')}${AT('رفع أغاني جديدة لهذا الألبوم')}</button></div>`:''}<div class="mfoot"><button class="btn pri" data-a="saveItem">${ic('check')}${AT('حفظ')}</button><button class="btn" data-a="cancelEdit">${AT('إلغاء')}</button>${ed.id?`<button class="btn dan" data-a="delItem" data-k="${ed.kind}" data-v="${esc(ed.id)}">${ic('trash')}${AT('حذف')}</button>`:''}</div>`);const m=$('#adModal .modal');if(m)m.dataset.a='noop'};
+ADM.renderEdit=()=>{const ed=ADM.edit;if(!ed)return;const K_=KINDS[ed.kind];modal(`<div class="mhead"><h2>${AT((ed.id?'تعديل ':'إضافة ')+K_.n)}</h2><button class="ib" data-a="cancelEdit" aria-label="إغلاق">${ic('x')}</button></div>${fgrid(K_.f,ed.obj,'f')}${ed.kind==='albums'?`<div class="btns" style="margin-top:12px"><button class="btn" data-a="bulkAlbum">${ic('upload')}${AT('رفع أغاني جديدة لهذا الألبوم')}</button></div>`:''}<div class="mfoot"><button class="btn pri" data-a="saveItem">${ic('check')}${AT('حفظ')}</button><button class="btn" data-a="cancelEdit">${AT('إلغاء')}</button>${ed.id?`<button class="btn dan" data-a="delItem" data-k="${ed.kind}" data-v="${esc(ed.id)}">${ic('trash')}${AT('حذف')}</button>`:''}</div>`);const m=$('#adModal .modal');if(m)m.dataset.a='noop';if(ed.auto)AD.mark(ed)};
 ADM.saveItem=async()=>{const ed=ADM.edit;if(!ed||!S.db)return toast('قاعدة البيانات غير متصلة');if(ADM.upForm&&!ADM.upForm.err)return toast('انتظر اكتمال رفع الملف');const K_=KINDS[ed.kind];const o=ed.obj;if(!String(o[K_.t]||'').trim())return toast('الاسم مطلوب');const id=ed.id||ed.pendingId||nid();const now=Date.now();const data={...o,updatedAt:now,createdAt:o.createdAt||now};const newAlbTitle=String(data.albumTitle||'').trim();delete data.albumTitle;if(data.artist!==undefined)data.artist=String(data.artist).trim();const old=ed.id?byId(S[ed.kind],ed.id):null;
  try{await S.db.collection(ed.kind).doc(id).set(data);
   if(ed.kind==='albums'){const ids=data.songIds||[];for(let n=0;n<ids.length;n++){const sg=byId(S.songs,ids[n]);if(sg&&(sg.albumId!==id||+sg.track!==n+1)){await S.db.doc('songs/'+ids[n]).update({albumId:id,track:n+1}).catch(()=>{});await sleep(80)}}for(const sg of S.songs.filter(x=>x.albumId===id&&!ids.includes(x.id))){await S.db.doc('songs/'+sg.id).update({albumId:''}).catch(()=>{});await sleep(80)}}
